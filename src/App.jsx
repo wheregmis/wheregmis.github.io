@@ -1,211 +1,301 @@
 import { useEffect, useState } from 'react';
-import { m, LazyMotion, domAnimation, MotionConfig, useReducedMotion, useScroll, AnimatePresence } from 'framer-motion';
-import { projects, experience, systemStages, caseStudies } from './data';
+import { profile, featured, library, privateThemes, experience, toolkit } from './data.js';
 import { posts } from './blog-data.js';
-import Playground from './Playground';
-import { CardSpotlight, TracingBeam, TiltCard } from './AceternityUI';
+import stats from './github-stats.json';
 import ThemeToggle from './ThemeToggle';
-
-import SignalSculpture from './SignalSculpture';
+import SpringDemo from './SpringDemo';
 import { navigateToSection } from './navigation.js';
-const Arrow = () => <span className="arrow-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M5 19 19 5M5 5h14v14" /></svg></span>;
-const sections = [['work', 'Work'], ['about', 'About'], ['experience', 'Journey'], ['writing', 'Writing']];
 
-export default function App() {
-  const [stage, setStage] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [active, setActive] = useState('');
-  const [showScrollTop, setShowScrollTop] = useState(false);
-  const reduced = useReducedMotion();
-  const { scrollYProgress } = useScroll();
+const sections = [['work', 'Work'], ['open-source', 'Open source'], ['github', 'GitHub'], ['journey', 'Journey'], ['writing', 'Writing']];
+const number = value => new Intl.NumberFormat('en-US').format(value);
+const compact = value => (value >= 10000 ? `${(value / 1000).toFixed(value >= 100000 ? 0 : 1)}k` : number(value));
+const shortDate = iso => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const crateDownloads = name => stats.crates.find(crate => crate.name === name)?.downloads;
 
+const Arrow = () => <svg className="arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10" /></svg>;
+const Star = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.6 7.1.9-5.2 4.9 1.4 7.1L12 18l-6.4 3.5L7 14.4 1.8 9.5l7.1-.9z" /></svg>;
+const External = ({ href, children, className = 'text-link' }) => <a className={className} href={href} target="_blank" rel="noreferrer">{children} <Arrow /></a>;
+
+function useReveal() {
   useEffect(() => {
+    const items = document.querySelectorAll('[data-reveal]');
+    if (!('IntersectionObserver' in window)) {
+      items.forEach(item => item.classList.add('is-visible'));
+      return undefined;
+    }
     const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => { if (entry.isIntersecting) setActive(entry.target.id); });
-    }, { rootMargin: '-20% 0px -55% 0px' });
-    ['home', ...sections.map(([id]) => id), 'contact'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    items.forEach(item => observer.observe(item));
     return () => observer.disconnect();
   }, []);
+}
 
+function useActiveSection(ids) {
+  const [active, setActive] = useState('');
   useEffect(() => {
-    const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 350);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    if (!('IntersectionObserver' in window)) return undefined;
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => { if (entry.isIntersecting) setActive(entry.target.id); });
+    }, { rootMargin: '-25% 0px -60% 0px' });
+    ids.forEach(id => { const element = document.getElementById(id); if (element) observer.observe(element); });
+    return () => observer.disconnect();
+  }, [ids]);
+  return [active, setActive];
+}
 
-  const handleNavClick = (event, id) => {
+const observed = ['home', ...sections.map(([id]) => id), 'contact'];
+
+function Stars({ repo }) {
+  const count = stats.repoStars[repo];
+  if (!count) return null;
+  return <span className="stars" title={`${number(count)} GitHub stars`}><Star /> {number(count)}<span className="sr-only"> GitHub stars</span></span>;
+}
+
+function ProjectVisual({ id }) {
+  if (id === 'threadlane') {
+    return <figure className="shot">
+      <a href="https://github.com/wheregmis/threadlane" target="_blank" rel="noreferrer" aria-label="Open Threadlane on GitHub">
+        <img src="/images/threadlane-chat.webp" width="1620" height="833" loading="lazy" alt="Threadlane desktop app: a project lead agent plans an audit log export as two tasks and waits for approval before anything is pushed" />
+      </a>
+      <figcaption>The lead plans the work, splits it into tasks, and asks before anything is pushed. Screenshot from the project README.</figcaption>
+    </figure>;
+  }
+  if (id === 'dioxus-motion') return <SpringDemo />;
+  if (id === 'doko') {
+    return <div className="terminal" role="img" aria-label="Terminal session: install the doko command, create a new app and start the dev server">
+      <div className="terminal-bar"><span /><span /><span /><small>zsh</small></div>
+      <pre><code><b>$</b> cargo install doko-cli{'\n'}<b>$</b> doko new my-app && cd my-app{'\n'}<b>$</b> doko generate scaffold{'\n'}<b>$</b> doko dev{'\n'}<i># one doko.toml in, wrangler.toml,{'\n'}# typed bindings and glue code out</i></code></pre>
+      <svg className="basket" viewBox="0 0 128 128" aria-hidden="true">
+        <defs><clipPath id="basket-body"><path d="M27 46 Q33 84 55 110 L73 110 Q95 84 101 46 Z" /></clipPath></defs>
+        <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+          <g clipPath="url(#basket-body)" strokeWidth="2">
+            <path d="M10 40 60 120M22 40 72 120M34 40 84 120M46 40 96 120M58 40 108 120M70 40 120 120" />
+            <path d="M118 40 68 120M106 40 56 120M94 40 44 120M82 40 32 120M70 40 20 120M58 40 8 120" />
+            <path d="M20 64H108M20 86H108" strokeWidth="4" />
+          </g>
+          <path d="M27 46 Q33 84 55 110 L73 110 Q95 84 101 46" strokeWidth="4" />
+          <ellipse cx="64" cy="46" rx="38" ry="7" strokeWidth="4" />
+          <path d="M28 47C20 4 108 4 100 47" strokeWidth="2.5" />
+        </g>
+      </svg>
+    </div>;
+  }
+  return <div className="targets" role="img" aria-label="One widget tree rendering to macOS, Linux, Windows and the web">
+    <div className="targets-source"><small>ONE WIDGET TREE</small><strong>Container → List → Button</strong></div>
+    <div className="targets-lines" aria-hidden="true"><span /><span /><span /><span /></div>
+    <ul>{['macOS', 'Linux', 'Windows', 'Web · DOM'].map(target => <li key={target}>{target}</li>)}</ul>
+  </div>;
+}
+
+export default function App() {
+  const [active, setActive] = useActiveSection(observed);
+  useReveal();
+
+  const go = (event, id) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     navigateToSection(id);
     setActive(id);
   };
 
-  const smoothEase = [0.22, 1, 0.36, 1];
-  const reveal = {
-    initial: { opacity: reduced ? 1 : 0, y: reduced ? 0 : 26 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, margin: '-40px' },
-    transition: { duration: 0.6, ease: smoothEase }
-  };
-  const revealStagger = (delay = 0) => ({
-    initial: { opacity: reduced ? 1 : 0, y: reduced ? 0 : 22 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, margin: '-40px' },
-    transition: { duration: 0.55, delay: reduced ? 0 : delay, ease: smoothEase }
-  });
+  const languageTotal = stats.languages.reduce((sum, language) => sum + language.count, 0);
+  const topLanguages = stats.languages.slice(0, 6);
+  const otherCount = languageTotal - topLanguages.reduce((sum, language) => sum + language.count, 0);
+  const languageRows = otherCount > 0 ? [...topLanguages, { name: 'Other', count: otherCount }] : topLanguages;
+  const headline = [
+    { value: number(stats.stars), label: 'GitHub stars', note: 'across public repositories' },
+    { value: compact(stats.crateDownloads), label: 'crate downloads', note: 'on crates.io' },
+    { value: number(stats.publicRepos), label: 'public repositories', note: `since ${stats.since}` },
+    { value: number(stats.activeLastYear), label: 'repos shipped to', note: 'in the last 12 months' },
+  ];
 
-  return <LazyMotion features={domAnimation} strict><MotionConfig reducedMotion="user">
+  return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <div className="nav-shell">
-      <m.div className="scroll-progress-bar" style={{ scaleX: scrollYProgress }} aria-hidden="true" />
       <header className="header wrap">
-        <a className="wordmark" href="#home" onClick={e => handleNavClick(e, 'home')} aria-label="Sabin Regmi home">
-          <span className="sr-only">sabin regmi</span>
-          <span aria-hidden="true">sab<span className="starred-i">ı<span className="star-tittle">*</span></span>n regm<span className="starred-i">ı<span className="star-tittle">*</span></span></span>
-        </a>
+        <a className="wordmark" href="#home" onClick={event => go(event, 'home')} aria-label="Sabin Regmi, home"><span aria-hidden="true">sabin<b>/</b>regmi</span></a>
         <nav aria-label="Main navigation">
-          {sections.map(([id, name]) => (
-            <a
-              key={id}
-              href={`#${id}`}
-              onClick={e => handleNavClick(e, id)}
-              aria-current={active === id ? 'location' : undefined}
-              className="nav-link-item"
-            >
-              {active === id && (
-                <m.span
-                  layoutId="activeNavIndicator"
-                  className="nav-active-pill"
-                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="nav-link-text">{name}</span>
-            </a>
-          ))}
+          {sections.map(([id, name]) => <a key={id} href={`#${id}`} onClick={event => go(event, id)} aria-current={active === id ? 'location' : undefined}>{name}</a>)}
         </nav>
         <div className="header-actions">
           <ThemeToggle />
-          <a className="contact-link" href="#contact" onClick={e => handleNavClick(e, 'contact')}>Let’s talk <Arrow /></a>
+          <a className="button small" href="#contact" onClick={event => go(event, 'contact')}>Say hello</a>
         </div>
       </header>
     </div>
+
     <main id="main">
-      <section className="hero wrap" id="home" data-motion-paused={paused}>
-        <div className="hero-matrix-bg" aria-hidden="true" />
-        <div className="hero-ambient-glow" aria-hidden="true" />
-        <div className="edition"><span>INDEPENDENT MIND. CONNECTED SYSTEMS.</span><span>RUST / ENERGY / INTERFACES</span></div>
-        <m.div className="hero-copy" {...reveal}>
-          <div className="hero-status-pill"><span className="pulse-dot" /><span>RUST · ENERGY · OPEN SOURCE</span></div>
-          <p className="eyebrow">SABIN REGMI — SOFTWARE ENGINEER</p>
-          <h1>Built for<br />the real world<span className="hero-period">.</span></h1>
-          <p className="intro">Reliable systems. Expressive interfaces.<br />I’m Sabin, a software engineer building<br className="desktop-break" /> where the two meet.</p>
-          <div className="hero-actions"><a className="button dark shimmer" href="#work" onClick={e => handleNavClick(e, 'work')}>Explore my work <span aria-hidden="true">↓</span></a><a className="text-link" href="https://github.com/wheregmis" target="_blank" rel="noreferrer">GitHub <Arrow /></a></div>
-          <p className="hero-footnote"><span className="status-dot" /> From battery controllers to expressive interfaces.</p>
-        </m.div>
-        <m.div className="system-panel" {...revealStagger(0.12)}>
-          <div className="panel-label"><span>THE SYSTEM, IN MOTION</span><span className="system-badge"><span className="radar-pulse" /> INTERACTIVE STUDY</span></div>
-          <div className="system-scene"><SignalSculpture paused={paused} stage={stage} /></div>
-          <div className="system-stages" aria-label="Explore the system">{systemStages.map((item, index) => <button key={item.name} aria-pressed={stage === index} onClick={() => setStage(index)}><small>0{index + 1}</small>{item.name}<span aria-hidden="true">{index < 2 ? '→' : '↗'}</span></button>)}</div>
-          <div className="system-description" aria-live="polite">
-            <m.div
-              key={stage}
-              initial={{ opacity: reduced ? 1 : 0, y: reduced ? 0 : 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, ease: smoothEase }}
-            >
-              <p className="eyebrow">{systemStages[stage].label}</p>
-              <h3>{systemStages[stage].title}</h3>
-              <p>{systemStages[stage].description}</p>
-              <span>{systemStages[stage].detail}</span>
-            </m.div>
+      <section className="hero wrap" id="home">
+        <div className="hero-copy">
+          <p className="eyebrow"><span className="live-dot" aria-hidden="true" /> Software engineer · Rust · Energy systems</p>
+          <h1>Rust for batteries by day, <em>tools for builders</em> by night.</h1>
+          <p className="lede">I’m Sabin. At TROES Corp I write the controllers and monitoring systems behind battery energy storage. In the open I build animation libraries, UI frameworks and agent tooling, all in Rust.</p>
+          <div className="hero-actions">
+            <a className="button" href="#work" onClick={event => go(event, 'work')}>See the work</a>
+            <External href={profile.github}>github.com/wheregmis</External>
           </div>
-          <div className="panel-footer"><span>Select a stage to explore</span><button onClick={() => setPaused(!paused)} aria-pressed={paused} disabled={!!reduced}>{reduced ? 'Motion reduced' : paused ? 'Play motion ↗' : 'Pause motion Ⅱ'}</button></div>
-        </m.div>
+        </div>
+        <aside className="readout" aria-label="At a glance">
+          <div className="readout-head">
+            <img src="/images/avatar.png" width="44" height="44" alt="Illustrated portrait of Sabin Regmi" />
+            <div><strong>Sabin Regmi</strong><small>@wheregmis</small></div>
+            <span className="readout-status"><span className="live-dot" aria-hidden="true" /> shipping</span>
+          </div>
+          <dl>
+            <div><dt>now</dt><dd>Software Engineer, TROES Corp</dd></div>
+            <div><dt>focus</dt><dd>Battery controllers, remote monitoring</dd></div>
+            <div><dt>building</dt><dd>Threadlane, doko</dd></div>
+            <div><dt>known for</dt><dd>Dioxus Motion</dd></div>
+          </dl>
+          <div className="readout-stats">
+            <div><strong>{number(stats.stars)}</strong><small>stars</small></div>
+            <div><strong>{compact(stats.crateDownloads)}</strong><small>downloads</small></div>
+            <div><strong>{number(stats.publicRepos)}</strong><small>public repos</small></div>
+          </div>
+        </aside>
       </section>
-      <m.div className="practice-strip wrap" {...reveal}><span>01 — RELIABLE SYSTEMS</span><span>02 — EXPRESSIVE INTERFACES</span><span>03 — OPEN-SOURCE TOOLS</span></m.div>
+
       <section className="section wrap" id="work">
-        <m.div className="section-heading" {...reveal}><div><p className="eyebrow">01 / SELECTED WORK</p><h2>Selected work<span className="heading-dot">.</span></h2></div><p className="section-note">A few things I’ve built.<br />Explore the details. Try the interactions.</p></m.div>
-        {projects.map((project, index) => <m.article className="project-study" key={project.title} {...revealStagger(index * 0.1)}>
-          <div className="project-overview"><p className="eyebrow">0{index + 1} / {project.category}</p><h3>{project.title}</h3><p>{project.description}</p><div className="tags">{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div><a className="text-link" href={project.href} target="_blank" rel="noreferrer">{project.type === 'motion' ? 'Explore the library' : project.type === 'threadlane' ? 'Explore Threadlane on GitHub' : 'Open the live converter'} <Arrow /></a></div>
-          {project.type === 'motion' ? <CardSpotlight color="rgba(206, 73, 39, 0.1)"><Playground /></CardSpotlight> : project.type === 'threadlane' ? <TiltCard><CardSpotlight color="rgba(206, 73, 39, 0.1)"><div className="threadlane-preview"><div className="panel-label"><span>NATIVE WORKSPACE / RUST + GPUI</span><span>03</span></div><a href={project.href} target="_blank" rel="noreferrer" aria-label="Explore Threadlane workspace on GitHub"><img src="/images/threadlane-workspace.jpg" alt="Threadlane native desktop workspace with project sessions, agent conversation, and command completion" loading="lazy" /></a><div className="threadlane-features"><span>Branching conversations</span><span>Persistent terminals</span><span>Durable execution</span></div><a className="text-link" href={project.href} target="_blank" rel="noreferrer">View source & setup <Arrow /></a></div></CardSpotlight></TiltCard> : <CardSpotlight color="rgba(206, 73, 39, 0.08)"><div className="converter-preview"><div className="panel-label"><span>WORKFLOW / HTML TO RSX</span><span>02</span></div><div className="conversion-step"><span>INPUT · HTML</span><pre>{'<div class="hello">\n  Hello, world.\n</div>'}</pre></div><div className="conversion-arrow" aria-hidden="true">↓</div><div className="conversion-step"><span>OUTPUT · RSX</span><pre>{'div { class: "hello",\n  "Hello, world."\n}'}</pre></div><a className="button dark" href={project.href} target="_blank" rel="noreferrer">Try your own HTML <Arrow /></a></div></CardSpotlight>}
-          <details className="case-notes"><summary><span>Inside the project <small>Problem, approach & result</small></span><span className="detail-plus" aria-hidden="true">+</span></summary><div className="case-body"><div className="case-narrative">{['problem','approach','outcome'].map(key => <section key={key}><p className="eyebrow">{key === 'outcome' ? 'THE RESULT' : key.toUpperCase()}</p><p>{caseStudies[index][key]}</p></section>)}</div><figure><img src={caseStudies[index].image} alt={caseStudies[index].caption} loading="lazy" width="1100" height="655" /><figcaption>{caseStudies[index].caption}</figcaption></figure>{project.type === 'threadlane' && <a className="text-link" href="#/blog/building-threadlane">Read the Threadlane story <Arrow /></a>}{project.type === 'motion' && <a className="text-link" href="#/blog/building-dioxus-motion">Read the development story <Arrow /></a>}</div></details>
-        </m.article>)}
+        <div className="section-head" data-reveal>
+          <p className="eyebrow">01 · Selected work</p>
+          <h2>Four projects I keep coming back to.</h2>
+        </div>
+        {featured.map((project, index) => <article className="project" key={project.id} data-reveal data-lead={index === 0} data-flip={index > 0 && index % 2 === 0}>
+          <div className="project-copy">
+            <p className="project-kind"><span>{String(index + 1).padStart(2, '0')}</span> {project.kind}</p>
+            <h3><a href={project.href} target="_blank" rel="noreferrer">{project.title}</a></h3>
+            <p className="project-tagline">{project.tagline}</p>
+            <p>{project.description}</p>
+            <ul className="points">{project.points.map(point => <li key={point}>{point}</li>)}</ul>
+            <div className="project-meta">
+              <Stars repo={project.repo} />
+              {project.crate && crateDownloads(project.crate) >= 1000 ? <span className="stars">{number(crateDownloads(project.crate))} downloads</span> : null}
+              <ul className="tags" aria-label="Technologies">{project.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>
+            </div>
+            <div className="project-links">{project.links.map(link => <External key={link.href} href={link.href}>{link.label}</External>)}</div>
+          </div>
+          <div className="project-visual"><ProjectVisual id={project.id} /></div>
+        </article>)}
       </section>
-      <section className="about-band" id="about">
-        <m.div className="wrap about-grid" {...reveal}>
-          <div>
-            <p className="eyebrow">02 / THE PERSON BEHIND THE CODE</p>
-            <h2>Curiosity is<br /><span className="serif">part of the process.</span></h2>
-            <div className="avatar-line">
-              <div className="avatar-wrapper">
-                <img src="/images/avatar.png" alt="AI-generated illustration of Sabin Regmi" width="55" height="55" loading="lazy" />
-                <span className="avatar-glow" aria-hidden="true" />
-              </div>
-              <div>Sabin Regmi<small>Software engineer · Open-source builder</small></div>
+
+      <section className="section wrap" id="open-source">
+        <div className="section-head" data-reveal>
+          <p className="eyebrow">02 · Open source</p>
+          <h2>More from the workbench.</h2>
+          <p className="section-note">Libraries and tools that came out of building the bigger things.</p>
+        </div>
+        <ul className="library">{library.map(item => <li key={item.repo} data-reveal>
+          <a href={item.href} target="_blank" rel="noreferrer">
+            <div className="library-top"><h3>{item.title}</h3><Stars repo={item.repo} /></div>
+            <p>{item.description}</p>
+            <div className="library-foot"><span>{item.tags.join(' · ')}</span><Arrow /></div>
+          </a>
+        </li>)}
+          <li className="library-more" data-reveal>
+            <a href={`${profile.github}?tab=repositories`} target="_blank" rel="noreferrer">
+              <h3>{number(stats.publicRepos)} public repositories and counting.</h3>
+              <div className="library-foot"><span>Browse everything on GitHub</span><Arrow /></div>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section className="band" id="github">
+        <div className="wrap">
+          <div className="section-head" data-reveal>
+            <p className="eyebrow">03 · GitHub, in numbers</p>
+            <h2>Open source, by the numbers.</h2>
+            <p className="section-note">Public repositories only. Snapshot from {shortDate(stats.generatedAt)}.</p>
+          </div>
+          <dl className="numbers" data-reveal>{headline.map(item => <div key={item.label}><dd>{item.value}</dd><dt>{item.label}<small>{item.note}</small></dt></div>)}</dl>
+          <div className="github-grid">
+            <div className="panel" data-reveal>
+              <h3>Languages by repository</h3>
+              <ul className="languages">{languageRows.map(language => <li key={language.name}>
+                <span>{language.name}</span>
+                <span className="bar" aria-hidden="true"><i style={{ width: `${(language.count / languageRows[0].count) * 100}%` }} /></span>
+                <span className="count">{language.count}<span className="sr-only"> repositories</span></span>
+              </li>)}</ul>
+            </div>
+            <div className="panel" data-reveal>
+              <h3>Recently pushed</h3>
+              <ul className="recent">{stats.recent.slice(0, 6).map(repo => <li key={repo.name}>
+                <a href={`${profile.github}/${repo.name}`} target="_blank" rel="noreferrer">{repo.name}</a>
+                <span>{repo.language || 'Docs'}</span>
+                <time dateTime={repo.pushedAt}>{shortDate(repo.pushedAt)}</time>
+              </li>)}</ul>
             </div>
           </div>
-          <div className="about-copy">
-            <p>I like working where software meets the physical world.</p>
-            <p>My work spans battery management, energy monitoring, and tools that make building interfaces more enjoyable. Rust is a recurring thread: reliability at the system level, room to experiment at the interface.</p>
-            <p>Outside my day job, I build with Rust and Dioxus, explore motion, and share what I learn.</p>
-            <a className="text-link" href="https://linkedin.com/in/wheregmis" target="_blank" rel="noreferrer">Meet me on LinkedIn <Arrow /></a>
+          <div className="private" data-reveal>
+            <div className="private-head">
+              <h3>Behind closed repos</h3>
+              <p>Not everything is public. A good share of what I build lives in private repositories. These are the areas, without the details.</p>
+            </div>
+            <ul>{privateThemes.map(theme => <li key={theme.title}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+              <h4>{theme.title}</h4>
+              <p>{theme.description}</p>
+              <small>{theme.stack}</small>
+            </li>)}</ul>
           </div>
-        </m.div>
+        </div>
       </section>
-      <section className="section wrap" id="experience">
-        <m.div className="section-heading" {...reveal}><div><p className="eyebrow">03 / THE JOURNEY</p><h2>A few chapters.<br /><span className="serif">One curious mind.</span></h2></div><p className="section-note">From moving data<br />to making energy visible.</p></m.div>
-        <TracingBeam>
-          <ol className="timeline">{experience.map((job, index) => <m.li key={job.company} {...revealStagger(index * 0.08)}><div className="timeline-date"><span className="timeline-number">0{index + 1}</span><p>{job.date}</p></div><div><h3>{job.role}</h3><p className="company-name">{job.company}</p><p className="job-description">{job.description}</p><div className="tags">{job.tags.map(tag => <span key={tag}>{tag}</span>)}</div></div></m.li>)}</ol>
-        </TracingBeam>
+
+      <section className="section wrap" id="journey">
+        <div className="section-head" data-reveal>
+          <p className="eyebrow">04 · Journey</p>
+          <h2>Where software meets the physical world.</h2>
+        </div>
+        <div className="journey">
+          <ol className="timeline">{experience.map(job => <li key={job.company} data-reveal>
+            <p className="timeline-date">{job.date}</p>
+            <div>
+              <h3>{job.role} <span>· {job.company}</span></h3>
+              <p>{job.description}</p>
+              <ul className="tags" aria-label="Technologies">{job.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>
+            </div>
+          </li>)}</ol>
+          <aside className="toolkit" data-reveal aria-label="Toolkit">
+            <p>My work spans battery management, energy monitoring, and tools that make building interfaces more enjoyable. Rust is the recurring thread: reliability at the system level, room to experiment at the interface.</p>
+            {toolkit.map(group => <div key={group.area}><h3>{group.area}</h3><ul className="tags">{group.items.map(item => <li key={item}>{item}</li>)}</ul></div>)}
+          </aside>
+        </div>
       </section>
-      <section className="writing wrap" id="writing">
-        <m.div className="section-heading" {...reveal}><div><p className="eyebrow">04 / NOTES FROM THE WORKBENCH</p><h2>Built something.<br /><span className="serif">Learned something.</span></h2></div><span className="journal-count">{String(posts.length).padStart(2, '0')} ENTRIES / FIELD NOTES</span></m.div>
-        {posts.map((post, index) => (
-          <m.div key={post.slug} {...revealStagger(index * 0.08)} className="journal-spotlight-wrapper">
-            <CardSpotlight color="rgba(206, 73, 39, 0.12)">
-              <a className="journal-entry" href={`#/blog/${post.slug}`}>
-                <div className="journal-art" aria-hidden="true">
-                  <span>FIELD NOTE / {String(posts.length - index).padStart(3, '0')}</span>
-                  <strong>{post.projectName === 'Threadlane' ? '⌘' : 'ƒ'}<span>({post.projectName === 'Threadlane' ? 'lanes' : 'motion'})</span></strong>
-                  <small>{post.artLabel}</small>
-                </div>
-                <div className="journal-copy">
-                  <p className="eyebrow">{post.tags.join(' / ')} · {post.readingMinutes} MIN READ</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.description}</p>
-                  <div><time dateTime={post.isoDate}>{post.date}</time><span>Read the story <Arrow /></span></div>
-                </div>
-              </a>
-            </CardSpotlight>
-          </m.div>
-        ))}
+
+      <section className="section wrap" id="writing">
+        <div className="section-head" data-reveal>
+          <p className="eyebrow">05 · Writing</p>
+          <h2>Notes from building things.</h2>
+        </div>
+        <ul className="posts">{posts.map(post => <li key={post.slug} data-reveal>
+          <a href={`#/blog/${post.slug}`}>
+            <time dateTime={post.isoDate}>{post.date}</time>
+            <div><h3>{post.title}</h3><p>{post.description}</p></div>
+            <span className="post-meta">{post.readingMinutes} min read <Arrow /></span>
+          </a>
+        </li>)}</ul>
       </section>
-      <footer id="contact" className="contact"><m.div className="wrap" {...reveal}><p className="eyebrow">05 / THE NEXT CONVERSATION</p><h2>Something worth<br /><span className="serif">building together?</span></h2><div className="contact-actions"><a className="button light shimmer" href="https://linkedin.com/in/wheregmis" target="_blank" rel="noreferrer">Let’s connect on LinkedIn <Arrow /></a><p>Energy systems, open-source tools,<br />or an interesting problem. Say hello.</p></div><div className="footer-bottom"><span>© {new Date().getFullYear()} Sabin Regmi</span><div><a href="https://github.com/wheregmis" target="_blank" rel="noreferrer">GitHub <Arrow /></a><a href="https://twitter.com/wheregmis" target="_blank" rel="noreferrer">X / Twitter <Arrow /></a></div><a href="#home" onClick={e => handleNavClick(e, 'home')}>Back to top ↑</a></div></m.div></footer>
     </main>
-    <AnimatePresence>
-      {showScrollTop && (
-        <m.button
-          className="floating-top-button"
-          onClick={e => handleNavClick(e, 'home')}
-          aria-label="Scroll to top"
-          title="Scroll to top"
-          initial={{ opacity: 0, scale: 0.75, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.75, y: 16 }}
-          whileHover={reduced ? undefined : { scale: 1.1, y: -2 }}
-          whileTap={reduced ? undefined : { scale: 0.92 }}
-          transition={{ duration: 0.25, ease: smoothEase }}
-        >
-          <span aria-hidden="true">↑</span>
-        </m.button>
-      )}
-    </AnimatePresence>
-  </MotionConfig></LazyMotion>;
+
+    <footer id="contact" className="contact">
+      <div className="wrap">
+        <p className="eyebrow">06 · Contact</p>
+        <h2>Working on energy systems, Rust tooling, or something that needs both?</h2>
+        <div className="contact-actions">
+          <External className="button" href={profile.linkedin}>Connect on LinkedIn</External>
+          <External href={profile.github}>GitHub</External>
+          <External href={profile.x}>X / Twitter</External>
+        </div>
+        <div className="footer-bottom">
+          <span>© {new Date().getFullYear()} Sabin Regmi</span>
+          <a href="#home" onClick={event => go(event, 'home')}>Back to top ↑</a>
+        </div>
+      </div>
+    </footer>
+  </>;
 }

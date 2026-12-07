@@ -28,7 +28,13 @@ function Root() {
     const frame = window.requestAnimationFrame(() => {
       scrollToSection(destination.section, { instant: initial });
     });
-    return () => window.cancelAnimationFrame(frame);
+    // Web fonts can change the height of content above the target after the first
+    // scroll, so land on a deep-linked section again once they have loaded.
+    let current = true;
+    if (initial && destination.section !== 'home') {
+      document.fonts?.ready.then(() => { if (current) scrollToSection(destination.section, { instant: true }); });
+    }
+    return () => { current = false; window.cancelAnimationFrame(frame); };
   }, [hash]);
   return route.kind === 'article' ? <Suspense fallback={<main className="article wrap" aria-busy="true"><p role="status">Loading article…</p><a href="#writing">Back to writing</a></main>}><Blog slug={route.slug} anchor={route.anchor} /></Suspense> : <App />;
 }

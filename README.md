@@ -1,6 +1,6 @@
 # Sabin Regmi — Portfolio
 
-React and Framer Motion, built with Vite. Requires Node.js 22.12+.
+React, built with Vite. Requires Node.js 22.12+.
 
 ```sh
 npm ci
@@ -9,26 +9,35 @@ npm test
 npm run build
 ```
 
-Edit project and experience content in `src/data.js`, page sections in `src/App.jsx`, and styles in `src/style.css`. The CSS signal sculpture runs without WebGL, respects reduced motion, and pauses when offscreen, in a hidden browser tab, or using its pause control. The original Three.js source is retained for reference but is no longer shipped in the production bundle.
+## Where things live
 
-The previous portfolio is preserved in `backup/portfolio-before-react-2026-09-10/`, including source, assets, content, and its original deployment workflow. Its SHA-256 manifest is checked by `npm test`. This folder is not included in production output.
+- `src/data.js`: profile links, featured projects, the open-source list, private work themes, work history and toolkit.
+- `src/App.jsx`: page sections. `src/SpringDemo.jsx` is the small spring playground shown beside Dioxus Motion.
+- `src/style.css`: all styles. Light and dark themes share one set of tokens; the toggle persists the choice.
+- `src/blog-data.js` and `src/content/blog/`: articles, rendered at `#/blog/<slug>` so direct links and refresh work on GitHub Pages.
+- `src/github-stats.json`: snapshot of public GitHub and crates.io numbers shown on the page.
 
-GitHub Actions builds on pushes to `master` and publishes `dist` to `gh-pages/docs`, preserving the original deployment target. The repository's Pages source must be `gh-pages` and `/docs`. No deployment occurs until pushed. Work history and social links were carried over from the previous portfolio; review the current-role dates before publishing.
+## GitHub stats
 
-Animation implementation reference: [Motion reduced motion](https://motion.dev/docs/react-use-reduced-motion).
+`npm run stats` rewrites `src/github-stats.json` from the public GitHub API and crates.io. It counts only public, non-fork repositories, and keeps the existing snapshot if either API fails. The deploy workflow runs it before each build and once a week, so the published numbers stay current without a commit.
 
-For optional browser verification, start the dev server, then run `node tests/browser-smoke.cjs` in an environment with Playwright and Chromium installed. Set `PORTFOLIO_URL` if the server uses another port and `PLAYWRIGHT_MODULE` to use an existing Playwright installation. Screenshots are saved to the OS temporary directory.
+## Private work
 
-Blog posts render as styled React pages at `#/blog/building-dioxus-motion`, so direct links and refresh work on GitHub Pages without server routing. Metadata lives in `src/blog-data.js`; the article imports its Markdown from `src/content/blog/`, strips the existing TOML frontmatter, and renders through react-markdown with GFM support. Raw HTML is disabled. The renderer is loaded only when opening an article.
+Private projects are described by theme only in `privateThemes` (`src/data.js`). Do not add private repository names, links or details there; `tests/data.test.mjs` checks the shape.
 
-The Signal Studio redesign includes a conceptual animated controller/telemetry/interface model, a Framer Motion spring playground, expandable project case notes using archived screenshots, a fully visible work timeline, sticky section navigation, and article contents links. The converter preview is illustrative; its CTA opens the original live tool. The diagram is illustrative, not live telemetry.
+## Deployment
 
-Threadlane's description, case notes, and workspace screenshot are sourced from its [public README](https://github.com/wheregmis/threadlane). The portfolio uses a resized local JPEG of that screenshot.
+GitHub Actions builds on pushes to `master` and publishes `dist` to `gh-pages/docs`. The repository's Pages source must be `gh-pages` and `/docs`.
 
-## Signal Studio design
+## Tests
 
-The redesign uses a quiet slate-and-cobalt editorial palette, a dark kinetic signal study, larger stable hero typography, rounded project studies, and a visible two-row mobile navigation. Both light and dark preferences remain supported. Motion is progressive enhancement; the headline stays readable without waiting for a text animation.
+`npm test` covers content, the stats summary, navigation, theme and blog rendering. Two optional browser suites need Playwright and Chromium; start `npm run preview` or `npm run dev` first and set `PORTFOLIO_URL` if the port differs:
 
-Section URLs now survive refresh and Back/Forward navigation; article contents history restores the article heading. `tests/navigation.test.mjs` covers routing behavior. `node tests/navigation-browser.cjs` is an additional optional browser regression suite (same Playwright environment setup as the smoke test).
+```sh
+node tests/browser-smoke.cjs       # layout, projects, spring playground, theme, article
+node tests/navigation-browser.cjs  # deep links, Back/Forward, article contents
+```
 
-Checks for this revision: `npm test` and `npm run build`. Browser suites require a browser-enabled local or CI environment.
+Screenshots are written to `SCREENSHOT_DIR` or the OS temporary directory.
+
+The previous Dioxus portfolio is preserved in `backup/portfolio-before-react-2026-09-10/`; its SHA-256 manifest is checked by `npm test` and it is not part of the production build.
