@@ -21,7 +21,7 @@ async function atSection(page, id) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
 
-    for (const id of ['work', 'about', 'writing']) {
+    for (const id of ['work', 'journey', 'writing']) {
       await page.goto(`${baseURL}/#${id}`, { waitUntil: 'networkidle' });
       assert.equal(new URL(page.url()).hash, `#${id}`);
       await atSection(page, id);
@@ -39,14 +39,14 @@ async function atSection(page, id) {
     await nav.getByRole('link', { name: 'Work', exact: true }).click();
     await atSection(page, 'work');
     assert.equal(await page.evaluate(() => history.length), historyLength, 'repeat link added a history entry');
-    await nav.getByRole('link', { name: 'About', exact: true }).click();
-    await atSection(page, 'about');
+    await nav.getByRole('link', { name: 'Journey', exact: true }).click();
+    await atSection(page, 'journey');
     await page.goBack();
     assert.equal(new URL(page.url()).hash, '#work');
     await atSection(page, 'work');
     await page.goForward();
-    assert.equal(new URL(page.url()).hash, '#about');
-    await atSection(page, 'about');
+    assert.equal(new URL(page.url()).hash, '#journey');
+    await atSection(page, 'journey');
 
     // Start at an article directly, rather than only reaching it through the portfolio.
     await page.goto(`${baseURL}/#/blog/building-dioxus-motion`, { waitUntil: 'networkidle' });
